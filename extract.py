@@ -5,6 +5,7 @@ Pulls today's top songs from two free sources (no API key needed)
 and saves the raw responses as JSON files in data/raw/<source>/<date>.json.
 """
 import json
+import time
 from datetime import date
 from pathlib import Path
 
@@ -21,16 +22,23 @@ RAW_DIR = Path("data/raw")
 HEADERS = {"User-Agent": "music-chart-pipeline/0.1 (portfolio project)"}
 
 
-def fetch_json(url: str) -> dict:
-    """Download a URL and return its JSON. Raises an error if anything goes wrong."""
-    response = requests.get(url, headers=HEADERS, timeout=30)
-    response.raise_for_status()  # stop on 404, 500, etc.
-    payload = response.json()
-    # Deezer sometimes returns errors with a normal 200 status, inside the JSON.
-    if isinstance(payload, dict) and "error" in payload:
-        raise requests.RequestException(f"API returned an error: {payload['error']}")
-    return payload
-
+def fetch_json(url: str, attempts: int = 3) -> dict:
+    """Download a URL and return its JSON. Tries again (up to 3 times) if it fails."""
+    for attempt in range(1, attempts + 1):
+        try:
+            response = requests.get(url, headers=HEADERS, timeout=30)
+            response.raise_for_status()  # stop on 404, 500, etc.
+            payload = response.json()
+            # Deezer sometimes returns errors with a normal 200 status, inside the JSON.
+            if isinstance(payload, dict) and "error" in payload:
+                raise requests.RequestException(f"API returned an error: {payload['error']}")
+            return payload
+        except requests.RequestException as error:
+            if attempt == attempts:
+                raise  # out of tries: let main() report it
+            wait = 2 ** attempt  # wait 2s, then 4s
+            print(f"  attempt {attempt} failed ({error}); retrying in {wait}s...")
+            time.sleep(wait)
 
 def count_tracks(source: str, payload: dict) -> int:
     """How many songs came back? Each source shapes its JSON differently."""

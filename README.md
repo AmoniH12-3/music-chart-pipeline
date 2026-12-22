@@ -31,11 +31,3 @@
 # 🗂️ Data Schema
 
 
-### `match_results`
-
-### `player_stats`
-
-
-### `ucl_contenders`
-
-
